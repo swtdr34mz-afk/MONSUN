@@ -1045,6 +1045,7 @@ static void lights(void)
 #define C_RED RGB(255, 72, 56)
 
 #include "ui_gfx.h"
+static volatile uint32_t clk_in_ms;     /* when the last MIDI clock / START / STOP came in (CLOCK OUT keeps quiet) */
 
 /* das Ausgangssignal fürs Oszilloskop (der Audio-Interrupt schreibt, die Anzeige liest) */
 #define SCOPE_N 1024u
@@ -1907,6 +1908,8 @@ static void midi_in(void)                /* im Audio-Interrupt: Noten, Pitch Ben
     int port;
     while (plat_midi_in(&pkt, &port)) {
         uint32_t st = (pkt >> 8) & 0xFFu, d1 = (pkt >> 16) & 0x7Fu, d2 = (pkt >> 24) & 0x7Fu, ty = st & 0xF0u;
+        if (st >= 0xF8u && st <= 0xFCu && st != 0xF9u)
+            clk_in_ms = plat_ms();
         switch (st) {
         case 0xF8u: mn_midi_clock(&eng); continue;
         case 0xFAu: mn_play(&eng, 1); ui.playing = 1; continue;
@@ -1927,6 +1930,52 @@ static void midi_in(void)                /* im Audio-Interrupt: Noten, Pitch Ben
     }
 }
 
+/* MIDI CLOCK OUT (USB): while this app sets the tempo itself it sends the clock (24 a quarter), START when it starts
+ * and STOP when it stops, so a second FM-1, a drum machine or a DAW plays along. As soon as a clock or a START / STOP
+ * comes in from outside (within the last half second) it sends nothing: the other device leads, and two FM-1 wired
+ * both ways never restart each other. */
+static void clock_out(uint32_t n, float bpm, int run, int ext)
+{
+    static float acc;
+    static uint8_t was_run, was_ext, started;
+    float spp;
+    if (!started) {                      /* what runs from power-on (an arp left on) is no START */
+        started = 1;
+        was_run = (uint8_t)(run != 0);
+    }
+    if (ext || (clk_in_ms && plat_ms() - clk_in_ms < 500u)) {
+        was_ext = 1;
+        was_run = (uint8_t)(run != 0);
+        return;
+    }
+    if (was_ext) {                       /* the outside clock is gone: from now on our own */
+        was_ext = 0;
+        acc = 0.0f;
+    }
+    if (bpm < 20.0f)
+        bpm = 20.0f;
+    spp = 44100.0f * 60.0f / (bpm * 24.0f);
+    if (run && !was_run) {               /* START, and the first tick right with the first step */
+        plat_midi_send(0x0Fu | 0xFAu << 8, TO_USB);
+        acc = spp;
+    } else if (!run && was_run) {
+        plat_midi_send(0x0Fu | 0xFCu << 8, TO_USB);
+    }
+    was_run = (uint8_t)(run != 0);
+    if (!run)
+        return;
+    while (acc >= spp) {
+        plat_midi_send(0x0Fu | 0xF8u << 8, TO_USB);
+        acc -= spp;
+    }
+    acc += (float)n;
+    while (acc >= spp) {
+        plat_midi_send(0x0Fu | 0xF8u << 8, TO_USB);
+        acc -= spp;
+    }
+}
+
+
 void app_render(int32_t *lr, uint32_t n, uint32_t master_q12)
 {
     static float bl[256], br[256];
@@ -1936,6 +1985,7 @@ void app_render(int32_t *lr, uint32_t n, uint32_t master_q12)
         n = 256u;
     midi_in();
     mn_render(&eng, bl, br, (int)n);
+    clock_out(n, mn_bpm(&eng), eng.running, eng.ext);
     {
         uint32_t w = scope_w;
         float pk = out_peak * 0.92f;     /* der Pegel fürs Display: Spitze, langsam fallend */
