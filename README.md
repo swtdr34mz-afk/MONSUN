@@ -136,3 +136,36 @@ release with it.
 ## Licence
 
 MPL-2.0. See [CREDITS.md](CREDITS.md). Unofficial: MONSUN is not made by or connected with Dreadbox.
+
+## MIDI CC
+
+Every knob from MIDI CC (any channel), the same scheme in every swtdr34mz FM-1 firmware: each page's K1-K4, the
+pages in their order, from CC 20 up; 0..127 spread over the knob's range.
+
+| page | K1 | K2 | K3 | K4 |
+|---|---|---|---|---|
+| PANEL | 20 | 21 | 22 | 23 |
+| FILTER | 24 | 25 | 26 | 27 |
+| FILTER EG | 28 | 29 | 30 | 31 |
+| AMP EG | 32 | 33 | 34 | 35 |
+| M1 | 36 | 37 | 38 | 39 |
+| M2 | 40 | 41 | 42 | 43 |
+| M3 | 44 | 45 | 46 | 47 |
+| SET | 48 | 49 | 50 | 51 |
+| SET 2 | 52 | 53 | 54 | 55 |
+| FX1 DIST | 56 | 57 | 58 | 59 |
+| FX2 ENHANCE | 60 | 61 | 62 | 63 |
+| FX3 REFLECT | 102 | 103 | 104 | 105 |
+| FX MORE | 106 | 107 | 108 | 109 |
+| GROOVE | 110 | 111 | 112 | 113 |
+| GROOVE SETUP | 114 | 115 | 116 | 117 |
+
+**PROGRAM CHANGE** 0..n picks the slot (1 = the second, and so on). The pages after the eleventh go on at CC 102 (64 and up are the pedals and the usual controllers). The pages that only pick or edit steps (M DEST, GLOBAL, SETTINGS, the SEQUENCER's) are left out; with a MIDI channel set, only that one.
+
+## v0.3.0: MIDI CC
+
+<!-- no-announce -->
+Every knob from MIDI CC: each page's K1-K4 in the pages' order from CC 20 (PANEL 20-23 ... GROOVE SETUP 114-117),
+0..127 over the knob's range - the scheme all swtdr34mz FM-1 firmwares share. The pages after the eleventh go on at CC 102. PROGRAM CHANGE picks the slot.
+(Thanks eighthblackbird for the wish!)
+
