@@ -1,0 +1,22 @@
+# MIDI CC and PROGRAM CHANGE (the scheme of every swtdr34mz FM-1 firmware: CC 20-23 the first page's knobs, then 4 a page)
+#   build/host/monsun_host tests/midi.txt build/host
+wait 3000
+expect slot 0
+midi C0 02 00
+wait 50
+expect slot 2
+midi C0 00 00
+wait 50
+expect slot 0
+# FILTER (the second page): CC 24 its CUTOFF
+midi B0 18 00
+wait 50
+expect cutoff 0
+midi B0 18 7F
+wait 50
+expect cutoff 127
+expect edited 1
+# AMP EG (the fourth page): CC 32 its ATTACK
+midi B0 20 40
+wait 50
+expect aa 64
